@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus — Pomodoro Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Tokens ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Light palette */
+      --bg-page:        #F0EEF8;
+      --bg-card:        #FFFFFF;
+      --bg-card-alt:    #F7F5FF;
+      --text-primary:   #1E1B2E;
+      --text-secondary: #6B6882;
+      --text-muted:     #A9A6BC;
+      --accent:         #7C6FE0;
+      --accent-soft:    #EAE7FC;
+      --accent-dark:    #5A4FC7;
+      --ring-track:     #E2DFFA;
+      --ring-fill:      #7C6FE0;
+      --border:         rgba(124,111,224,0.15);
+      --shadow:         0 8px 40px rgba(90,79,199,0.10);
+      --shadow-btn:     0 2px 12px rgba(124,111,224,0.25);
+      --break-accent:   #4ECFAF;
+      --break-soft:     #E0F7F2;
+      --longbk-accent:  #F08080;
+      --longbk-soft:    #FCEAEA;
+      --transition:     0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    [data-theme="dark"] {
+      --bg-page:        #13111F;
+      --bg-card:        #1E1B2E;
+      --bg-card-alt:    #252236;
+      --text-primary:   #F0EEF8;
+      --text-secondary: #9E9BB8;
+      --text-muted:     #5A5775;
+      --accent:         #9B8FF0;
+      --accent-soft:    #2A264A;
+      --accent-dark:    #7C6FE0;
+      --ring-track:     #2A264A;
+      --ring-fill:      #9B8FF0;
+      --border:         rgba(155,143,240,0.15);
+      --shadow:         0 8px 40px rgba(0,0,0,0.4);
+      --shadow-btn:     0 2px 12px rgba(155,143,240,0.3);
+      --break-accent:   #3DBFA0;
+      --break-soft:     #122C26;
+      --longbk-accent:  #E87070;
+      --longbk-soft:    #2C1818;
+    }
+
+    /* ── Base ───────────────────────────────────────────────── */
+    html { font-size: 16px; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    /* ── App Shell ──────────────────────────────────────────── */
+    .app {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    .header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .logo-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%       { transform: scale(1.4); opacity: 0.6; }
+    }
+    .logo-text {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.2rem;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    /* Theme toggle */
+    .theme-toggle {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background var(--transition), border var(--transition), transform 0.2s;
+      box-shadow: var(--shadow);
+    }
+    .theme-toggle:hover { transform: rotate(20deg); }
+    .theme-toggle svg { width: 20px; height: 20px; fill: var(--text-secondary); transition: fill var(--transition); }
+
+    /* ── Mode Tabs ──────────────────────────────────────────── */
+    .mode-tabs {
+      background: var(--bg-card);
+      border-radius: 100px;
+      padding: 5px;
+      display: flex;
+      gap: 4px;
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .tab-btn {
+      padding: 0.45rem 1.1rem;
+      border-radius: 100px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: var(--shadow-btn);
+    }
+    .tab-btn.active.break    { background: var(--break-accent); }
+    .tab-btn.active.longbk   { background: var(--longbk-accent); }
+    .tab-btn:not(.active):hover { color: var(--text-primary); }
+
+    /* ── Timer Card ─────────────────────────────────────────── */
+    .timer-card {
+      width: 100%;
+      background: var(--bg-card);
+      border-radius: 32px;
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 2.5rem 2rem 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      transition: background var(--transition), box-shadow var(--transition);
+    }
+
+    /* ── Ring ───────────────────────────────────────────────── */
+    .ring-wrap {
+      position: relative;
+      width: 240px; height: 240px;
+    }
+    .ring-svg {
+      width: 100%; height: 100%;
+      transform: rotate(-90deg);
+      overflow: visible;
+    }
+    .ring-track {
+      fill: none;
+      stroke: var(--ring-track);
+      stroke-width: 10;
+      transition: stroke var(--transition);
+    }
+    .ring-progress {
+      fill: none;
+      stroke: var(--ring-fill);
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke var(--transition);
+    }
+    /* Outer decorative ring */
+    .ring-outer {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 1.5;
+    }
+
+    .timer-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .timer-digits {
+      font-family: 'DM Serif Display', serif;
+      font-size: 3.4rem;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      line-height: 1;
+      transition: color var(--transition);
+    }
+    .timer-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    /* ── Controls ───────────────────────────────────────────── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    /* Icon buttons */
+    .icon-btn {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card-alt);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .icon-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .icon-btn:active { transform: translateY(0) scale(0.95); }
+    .icon-btn svg { width: 20px; height: 20px; }
+
+    /* Primary play/pause */
+    .play-btn {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--shadow-btn);
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .play-btn:hover { transform: scale(1.06); box-shadow: 0 6px 24px rgba(124,111,224,0.4); }
+    .play-btn:active { transform: scale(0.97); }
+    .play-btn svg { width: 30px; height: 30px; }
+    .play-btn.break   { background: var(--break-accent); }
+    .play-btn.longbk  { background: var(--longbk-accent); }
+
+    /* ── Stats Row ──────────────────────────────────────────── */
+    .stats-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 1rem 1.2rem;
+      box-shadow: var(--shadow);
+      transition: background var(--transition);
+    }
+    .stat-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.35rem;
+    }
+    .stat-value {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.8rem;
+      color: var(--text-primary);
+      line-height: 1;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .stat-unit {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    /* Pomodoro pips */
+    .session-pips {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 0.4rem;
+    }
+    .pip {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--ring-track);
+      transition: background 0.4s;
+    }
+    .pip.filled { background: var(--accent); }
+
+    /* ── Footer ─────────────────────────────────────────────── */
+    footer {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Completion flash ───────────────────────────────────── */
+    @keyframes flash {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+    .flash { animation: flash 0.5s ease-in-out 3; }
+
+    /* ── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .timer-card { padding: 2rem 1.25rem 1.5rem; border-radius: 24px; }
+      .ring-wrap  { width: 200px; height: 200px; }
+      .timer-digits { font-size: 2.8rem; }
+      .tab-btn { padding: 0.4rem 0.8rem; font-size: 0.75rem; }
+    }
+
+    /* Reduce motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; }
+      .ring-progress { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-dot" id="logoDot"></div>
+      <span class="logo-text">Focus</span>
+    </div>
+    <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+      <!-- sun icon (shown in dark mode) -->
+      <svg id="iconSun" viewBox="0 0 24 24" style="display:none">
+        <path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-13a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1Zm0 14a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1ZM5 12a1 1 0 0 1-1 1H3a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1Zm14 0a1 1 0 0 1 1-1h1a1 1 0 1 1 0 2h-1a1 1 0 0 1-1-1ZM6.22 6.22a1 1 0 0 1 1.41 0l.71.7a1 1 0 1 1-1.41 1.42l-.71-.71a1 1 0 0 1 0-1.41Zm9.9 9.9a1 1 0 0 1 1.41 0l.71.71a1 1 0 1 1-1.41 1.41l-.71-.71a1 1 0 0 1 0-1.41ZM6.22 17.78a1 1 0 0 1 0-1.41l.7-.71a1 1 0 1 1 1.42 1.41l-.71.71a1 1 0 0 1-1.41 0Zm9.9-9.9a1 1 0 0 1 0-1.4l.71-.71a1 1 0 1 1 1.41 1.4l-.71.71a1 1 0 0 1-1.41 0Z"/>
+      </svg>
+      <!-- moon icon (shown in light mode) -->
+      <svg id="iconMoon" viewBox="0 0 24 24">
+        <path d="M21 12.79A9 9 0 0 1 11.21 3a7 7 0 1 0 9.79 9.79Z"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- Mode Tabs -->
+  <nav class="mode-tabs" role="tablist" aria-label="Timer mode">
+    <button class="tab-btn active" role="tab" aria-selected="true"  data-mode="pomodoro"  id="tabPomodoro">Pomodoro</button>
+    <button class="tab-btn"        role="tab" aria-selected="false" data-mode="short"     id="tabShort">Short break</button>
+    <button class="tab-btn"        role="tab" aria-selected="false" data-mode="long"      id="tabLong">Long break</button>
+  </nav>
+
+  <!-- Timer Card -->
+  <main class="timer-card" id="timerCard">
+
+    <!-- Circular progress ring -->
+    <div class="ring-wrap" role="timer" aria-live="polite" aria-label="Timer">
+      <svg class="ring-svg" viewBox="0 0 240 240" aria-hidden="true">
+        <!-- Outer deco ring -->
+        <circle class="ring-outer" cx="120" cy="120" r="115"/>
+        <!-- Track -->
+        <circle class="ring-track" cx="120" cy="120" r="106"/>
+        <!-- Progress -->
+        <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="106"/>
+      </svg>
+      <div class="timer-center">
+        <div class="timer-digits" id="timerDisplay">25:00</div>
+        <div class="timer-label"  id="timerStatus">Ready</div>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="controls">
+      <!-- Reset -->
+      <button class="icon-btn" id="btnReset" aria-label="Reset timer" title="Reset">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.14"/>
+        </svg>
+      </button>
+
+      <!-- Play/Pause -->
+      <button class="play-btn" id="btnPlay" aria-label="Start timer">
+        <!-- Play icon -->
+        <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6,3 20,12 6,21"/>
+        </svg>
+        <!-- Pause icon -->
+        <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+          <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+        </svg>
+      </button>
+
+      <!-- Skip -->
+      <button class="icon-btn" id="btnSkip" aria-label="Skip to next" title="Skip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5,4 15,12 5,20"/><line x1="19" y1="5" x2="19" y2="19"/>
+        </svg>
+      </button>
+    </div>
+
+  </main>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Sessions today</div>
+      <div class="stat-value" id="sessionCount">0 <span class="stat-unit">done</span></div>
+      <div class="session-pips" id="sessionPips"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Focus time</div>
+      <div class="stat-value" id="focusTime">0 <span class="stat-unit">min</span></div>
+    </div>
+  </div>
+
+  <footer>Press <kbd style="font-family:inherit;background:var(--bg-card-alt);border:1.5px solid var(--border);border-radius:5px;padding:1px 6px;font-size:0.7rem">Space</kbd> to start &nbsp;·&nbsp; <kbd style="font-family:inherit;background:var(--bg-card-alt);border:1.5px solid var(--border);border-radius:5px;padding:1px 6px;font-size:0.7rem">R</kbd> to reset</footer>
+
+</div>
+
+<script>
+  /* ── CONFIG ──────────────────────────────────────────────── */
+  const MODES = {
+    pomodoro: { label: 'Pomodoro', seconds: 25 * 60, colorClass: '',       statusDone: 'Take a break!' },
+    short:    { label: 'Break',    seconds:  5 * 60, colorClass: 'break',  statusDone: 'Back to work!' },
+    long:     { label: 'Break',    seconds: 15 * 60, colorClass: 'longbk', statusDone: 'Back to work!' },
+  };
+
+  /* ── STATE ───────────────────────────────────────────────── */
+  let currentMode     = 'pomodoro';
+  let totalSeconds    = MODES.pomodoro.seconds;
+  let remainingSeconds= totalSeconds;
+  let intervalId      = null;
+  let isRunning       = false;
+  let sessionsCompleted = 0;
+  let totalFocusSeconds = 0;
+  let isDark          = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+  /* ── ELEMENTS ────────────────────────────────────────────── */
+  const timerDisplay  = document.getElementById('timerDisplay');
+  const timerStatus   = document.getElementById('timerStatus');
+  const timerCard     = document.getElementById('timerCard');
+  const ringProgress  = document.getElementById('ringProgress');
+  const btnPlay       = document.getElementById('btnPlay');
+  const btnReset      = document.getElementById('btnReset');
+  const btnSkip       = document.getElementById('btnSkip');
+  const iconPlay      = document.getElementById('iconPlay');
+  const iconPause     = document.getElementById('iconPause');
+  const sessionCount  = document.getElementById('sessionCount');
+  const focusTime     = document.getElementById('focusTime');
+  const sessionPips   = document.getElementById('sessionPips');
+  const themeToggle   = document.getElementById('themeToggle');
+  const iconSun       = document.getElementById('iconSun');
+  const iconMoon      = document.getElementById('iconMoon');
+  const logoDot       = document.getElementById('logoDot');
+
+  /* ── RING GEOMETRY ───────────────────────────────────────── */
+  const RADIUS       = 106;
+  const CIRCUMFERENCE= 2 * Math.PI * RADIUS;
+  ringProgress.style.strokeDasharray  = CIRCUMFERENCE;
+  ringProgress.style.strokeDashoffset = 0;
+
+  function setRingProgress(fraction) {
+    /* fraction 1 = full ring, 0 = empty */
+    const offset = CIRCUMFERENCE * (1 - fraction);
+    ringProgress.style.strokeDashoffset = offset;
+  }
+
+  /* ── THEME ───────────────────────────────────────────────── */
+  function applyTheme(dark) {
+    isDark = dark;
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    iconSun.style.display  = dark ? ''     : 'none';
+    iconMoon.style.display = dark ? 'none' : '';
+  }
+  applyTheme(isDark);
+  themeToggle.addEventListener('click', () => applyTheme(!isDark));
+
+  /* ── FORMAT ──────────────────────────────────────────────── */
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }
+
+  /* ── RENDER ──────────────────────────────────────────────── */
+  function render() {
+    timerDisplay.textContent = formatTime(remainingSeconds);
+    document.title = `${formatTime(remainingSeconds)} — Focus`;
+
+    const fraction = remainingSeconds / totalSeconds;
+    setRingProgress(fraction);
+
+    /* Status label */
+    if (!isRunning && remainingSeconds === totalSeconds) {
+      timerStatus.textContent = 'Ready';
+    } else if (isRunning) {
+      timerStatus.textContent = MODES[currentMode].label;
+    }
+
+    /* Play / pause icon */
+    iconPlay.style.display  = isRunning ? 'none' : '';
+    iconPause.style.display = isRunning ? ''     : 'none';
+    btnPlay.setAttribute('aria-label', isRunning ? 'Pause timer' : 'Start timer');
+
+    /* Accessible timer label */
+    document.querySelector('.ring-wrap').setAttribute('aria-label',
+      `${formatTime(remainingSeconds)} remaining`);
+  }
+
+  /* ── SOUND ───────────────────────────────────────────────── */
+  function playDing() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      /* Three gentle chime tones */
+      const tones = [523.25, 659.25, 783.99];
+      tones.forEach((freq, i) => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const t = ctx.currentTime + i * 0.32;
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.22, t + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+        osc.start(t);
+        osc.stop(t + 0.8);
+      });
+    } catch(e) { /* AudioContext not available */ }
+  }
+
+  /* ── PIPS ────────────────────────────────────────────────── */
+  function renderPips() {
+    /* Show up to 8 pips; each represents one completed pomodoro */
+    const total = Math.min(sessionsCompleted, 8);
+    sessionPips.innerHTML = '';
+    for (let i = 0; i < Math.max(total, 4); i++) {
+      const pip = document.createElement('div');
+      pip.className = 'pip' + (i < total ? ' filled' : '');
+      sessionPips.appendChild(pip);
+    }
+    /* Session count text */
+    sessionCount.innerHTML = `${sessionsCompleted} <span class="stat-unit">done</span>`;
+    /* Focus time */
+    const mins = Math.round(totalFocusSeconds / 60);
+    focusTime.innerHTML = `${mins} <span class="stat-unit">min</span>`;
+  }
+
+  /* ── MODE ────────────────────────────────────────────────── */
+  function setMode(mode) {
+    stopTimer();
+    currentMode = mode;
+    totalSeconds = MODES[mode].seconds;
+    remainingSeconds = totalSeconds;
+
+    /* Tab active states */
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      const active = btn.dataset.mode === mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active);
+      /* Color class on active tab */
+      btn.classList.remove('break', 'longbk');
+      if (active) btn.classList.add(MODES[mode].colorClass);
+    });
+
+    /* Play button color */
+    btnPlay.className = 'play-btn ' + MODES[mode].colorClass;
+
+    render();
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+
+  /* ── TIMER LOGIC ─────────────────────────────────────────── */
+  function startTimer() {
+    if (isRunning) return;
+    isRunning = true;
+    intervalId = setInterval(tick, 1000);
+    render();
+  }
+
+  function stopTimer() {
+    isRunning = false;
+    clearInterval(intervalId);
+    intervalId = null;
+    render();
+  }
+
+  function tick() {
+    remainingSeconds--;
+    /* Accrue focus time only for pomodoro mode */
+    if (currentMode === 'pomodoro') totalFocusSeconds++;
+    renderPips();
+
+    if (remainingSeconds <= 0) {
+      remainingSeconds = 0;
+      render();
+      onTimerEnd();
+    } else {
+      render();
+    }
+  }
+
+  function onTimerEnd() {
+    stopTimer();
+    playDing();
+
+    if (currentMode === 'pomodoro') {
+      sessionsCompleted++;
+      renderPips();
+    }
+
+    timerStatus.textContent = MODES[currentMode].statusDone;
+    timerDisplay.classList.add('flash');
+    timerDisplay.addEventListener('animationend', () => {
+      timerDisplay.classList.remove('flash');
+    }, { once: true });
+
+    /* Vibrate on mobile if available */
+    if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+  }
+
+  function resetTimer() {
+    stopTimer();
+    remainingSeconds = totalSeconds;
+    render();
+    timerStatus.textContent = 'Ready';
+  }
+
+  function skipTimer() {
+    if (currentMode === 'pomodoro') {
+      sessionsCompleted++;
+      renderPips();
+    }
+    stopTimer();
+    remainingSeconds = 0;
+    render();
+    timerStatus.textContent = MODES[currentMode].statusDone;
+  }
+
+  /* ── BUTTON EVENTS ───────────────────────────────────────── */
+  btnPlay.addEventListener('click', () => {
+    if (isRunning) stopTimer(); else startTimer();
+  });
+  btnReset.addEventListener('click', resetTimer);
+  btnSkip.addEventListener('click', skipTimer);
+
+  /* ── KEYBOARD SHORTCUTS ──────────────────────────────────── */
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); isRunning ? stopTimer() : startTimer(); }
+    if (e.key  === 'r' || e.key === 'R') resetTimer();
+    if (e.key  === 's' || e.key === 'S') skipTimer();
+  });
+
+  /* ── INIT ────────────────────────────────────────────────── */
+  renderPips();
+  render();
+</script>
+</body>
+</html>
